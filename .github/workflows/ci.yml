@@ -1,0 +1,31 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      # Prisma generate needs the vars to exist; no live DB is touched in CI.
+      DATABASE_URL: 'postgresql://ci:ci@localhost:5432/ci'
+      DIRECT_URL: 'postgresql://ci:ci@localhost:5432/ci'
+      NEXT_PUBLIC_SUPABASE_URL: 'https://ci.supabase.co'
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'ci-anon-key'
+      SUPABASE_SERVICE_ROLE_KEY: 'ci-service-key'
+      ARROW_TOKEN_PEPPER: 'ci-pepper'
+      NEXT_PUBLIC_APP_URL: 'http://localhost:3000'
+      STRIPE_SECRET_KEY: 'sk_test_ci'
+      STRIPE_WEBHOOK_SECRET: 'whsec_ci'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build

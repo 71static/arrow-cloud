@@ -4,14 +4,16 @@
 
 Arrow Cloud is what teams pay for: a hosted place to **share one design system across repos**, **see drift over time**, and **govern who can change the system** — with the CLI and GitHub Action pulling from it.
 
-## Status: blueprint
+## Status: built, verified end-to-end, pre-launch
 
-This folder is the build-ready design, written before the build on purpose. **Do not start coding the SaaS until the Phase-3 demand gate is met:** ≥ 3 inbound "can I pay for hosting/sharing?" signals (or 3 design-partner pilots asking for it). Until then, keep shipping Arrow OSS and instrument for that signal (the CLI/Action already point people toward a hosted registry where it would help).
+The registry (publish/resolve, tokens, tenancy), governance (roles, change review, audit log), members + invitations, the drift analytics loop (ingest **and** dashboard), and the Stripe billing scaffold are implemented and tested (81 unit tests; the full CLI→cloud loop verified against a live server: publish → resolve → 304 revalidation → check → ingest → drift data). The OSS client side (`arrow login/publish`, remote `@org/system`, analytics) shipped in the public repo as **v0.6.0**.
 
-When the signal lands, build in the sequence in `ARCHITECTURE.md` — registry MVP first.
+To go live: follow **[docs/DEPLOY.md](./docs/DEPLOY.md)** (Vercel + Supabase auth redirect + Stripe webhook + Upstash rate limiter).
 
 ## Contents
 
+- **[IMPLEMENTATION.md](./IMPLEMENTATION.md)** — what's built, where, and the security properties.
+- **[docs/DEPLOY.md](./docs/DEPLOY.md)** — the go-live checklist.
 - **[ARCHITECTURE.md](./ARCHITECTURE.md)** — stack, tenancy, the four surfaces, billing, security, and the build sequence.
 - **[prisma/schema.prisma](./prisma/schema.prisma)** — the multi-tenant data model.
 - **[docs/registry-protocol.md](./docs/registry-protocol.md)** — the client↔cloud contract (how the CLI/Action publish and pull a shared `@org/system`).

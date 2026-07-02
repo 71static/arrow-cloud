@@ -40,8 +40,8 @@ export default async function DriftPage({ params }: { params: Promise<{ org: str
         <div className="card p-6">
           <p className="font-medium">No check runs reported yet</p>
           <p className="mt-1 max-w-[60ch] text-sm text-muted">
-            Every <span className="mono">arrow check</span> with a token reports counts here —
-            rule ids and totals only, never source code. Wire a repo in two steps:
+            Every <span className="mono">arrow check</span> with a token reports counts here — rule
+            ids and totals only, never source code. Wire a repo in two steps:
           </p>
           <pre className="card mono mt-4 overflow-x-auto bg-canvas p-4 text-sm leading-relaxed">
             {`# 1. a token with ingest:write (Tokens tab), then in the repo:
@@ -82,7 +82,9 @@ arrow check "src/**/*.{tsx,jsx,css}"`}
                   </span>
                 )}
               </div>
-              <div className="mt-1 text-xs text-muted">of 100 · vs previous {drift.windowDays}d</div>
+              <div className="mt-1 text-xs text-muted">
+                of 100 · vs previous {drift.windowDays}d
+              </div>
             </div>
             <div className="card p-4">
               <div className="text-xs font-medium tracking-wide text-muted uppercase">

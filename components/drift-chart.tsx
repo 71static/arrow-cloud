@@ -31,9 +31,17 @@ export function DriftChart({ days }: { days: DriftDay[] }) {
               {/* faint track so quiet days are still visible */}
               <rect x={x} y={0} width={BAR} height={H} className="fill-canvas" />
               {advH > 0 && (
-                <rect x={x} y={H - errH - advH} width={BAR} height={advH} className="fill-slate-300" />
+                <rect
+                  x={x}
+                  y={H - errH - advH}
+                  width={BAR}
+                  height={advH}
+                  className="fill-slate-300"
+                />
               )}
-              {errH > 0 && <rect x={x} y={H - errH} width={BAR} height={errH} className="fill-red-500" />}
+              {errH > 0 && (
+                <rect x={x} y={H - errH} width={BAR} height={errH} className="fill-red-500" />
+              )}
               {total === 0 && d.runs > 0 && (
                 <rect x={x} y={H - 2} width={BAR} height={2} className="fill-emerald-400" />
               )}

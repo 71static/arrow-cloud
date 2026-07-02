@@ -17,15 +17,15 @@ Boundary rule (never violate it): _free is single-player and local; paid is mult
 
 **Chosen:** Next.js (App Router) on Vercel · Supabase Postgres + Supabase Auth · Prisma (schema + migrations + server queries) · Stripe (billing) · the existing `@arrow71/core` reused server-side for any validation/compile the API needs.
 
-| Concern | Choice | Why / alternatives |
-| --- | --- | --- |
-| App + API | **Next.js App Router** (Vercel) | One deploy for dashboard + API routes; matches the studio stack; route handlers are the registry/ingest API. Alt: separate Hono/Express API — unnecessary at this size. |
-| DB | **Supabase Postgres** | Managed Postgres + Auth + RLS in one; a Supabase MCP is already connected for ops. Alt: Neon + Auth.js. |
-| Auth | **Supabase Auth** (email + GitHub OAuth) | GitHub login is the right default for a dev tool. Business-tier **SSO/SAML via WorkOS** added later. Alt: Clerk (faster, paid). |
-| ORM | **Prisma** | Typed schema + migrations; server-side queries scoped by `orgId`. (Drizzle is the lighter alt; Prisma chosen for familiarity.) |
-| Tenant isolation | **app-level scoping** (+ Postgres RLS as defense-in-depth) | Every query carries `orgId` from the session/token; RLS policies are the backstop. |
-| Billing | **Stripe** | Checkout + Customer Portal + webhooks; seats via subscription quantities. |
-| Registry storage | **Postgres rows** (system + version blobs) | `.arrow` + DTCG are small text; no object store needed at MVP. Large token files → Supabase Storage later. |
+| Concern          | Choice                                                     | Why / alternatives                                                                                                                                                      |
+| ---------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App + API        | **Next.js App Router** (Vercel)                            | One deploy for dashboard + API routes; matches the studio stack; route handlers are the registry/ingest API. Alt: separate Hono/Express API — unnecessary at this size. |
+| DB               | **Supabase Postgres**                                      | Managed Postgres + Auth + RLS in one; a Supabase MCP is already connected for ops. Alt: Neon + Auth.js.                                                                 |
+| Auth             | **Supabase Auth** (email + GitHub OAuth)                   | GitHub login is the right default for a dev tool. Business-tier **SSO/SAML via WorkOS** added later. Alt: Clerk (faster, paid).                                         |
+| ORM              | **Prisma**                                                 | Typed schema + migrations; server-side queries scoped by `orgId`. (Drizzle is the lighter alt; Prisma chosen for familiarity.)                                          |
+| Tenant isolation | **app-level scoping** (+ Postgres RLS as defense-in-depth) | Every query carries `orgId` from the session/token; RLS policies are the backstop.                                                                                      |
+| Billing          | **Stripe**                                                 | Checkout + Customer Portal + webhooks; seats via subscription quantities.                                                                                               |
+| Registry storage | **Postgres rows** (system + version blobs)                 | `.arrow` + DTCG are small text; no object store needed at MVP. Large token files → Supabase Storage later.                                                              |
 
 Reuse `@arrow71/core` on the server (it's pure + dependency-free) to parse/compile/validate without duplicating logic.
 
@@ -62,12 +62,12 @@ The OSS client gains a thin "remote" mode: if `arrow.config.json` points at `@or
 
 Tiers (from the roadmap; revisit with real data):
 
-| Tier | Price | Seats | Gets |
-| --- | --- | --- | --- |
-| Free | $0 | unlimited local | OSS + a **public** hosted registry |
-| **Team** | **$99/mo** (+$15/seat >5) | ≤5 then per-seat | private registry, drift analytics, cross-repo sharing |
-| **Business** | **$499/mo** | ≤20 | + SSO, governance/approvals, audit log, multiple systems |
-| Enterprise | custom | unlimited | + SCIM, security review, SLA, on-prem option |
+| Tier         | Price                     | Seats            | Gets                                                     |
+| ------------ | ------------------------- | ---------------- | -------------------------------------------------------- |
+| Free         | $0                        | unlimited local  | OSS + a **public** hosted registry                       |
+| **Team**     | **$99/mo** (+$15/seat >5) | ≤5 then per-seat | private registry, drift analytics, cross-repo sharing    |
+| **Business** | **$499/mo**               | ≤20              | + SSO, governance/approvals, audit log, multiple systems |
+| Enterprise   | custom                    | unlimited        | + SCIM, security review, SLA, on-prem option             |
 
 Stripe: self-serve **Checkout** to start a subscription; **Customer Portal** for seat/plan changes; **webhooks** keep `Subscription` state in Postgres; seats = subscription quantity reconciled against active members. Annual = 2 months free.
 

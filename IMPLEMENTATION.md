@@ -6,15 +6,15 @@ Stack as chosen: **Next.js 15 (App Router) · Supabase Postgres + Supabase Auth 
 
 ## What's built (mapped to the build sequence)
 
-| Step | Status | Where |
-| --- | --- | --- |
-| 1 · Foundation (Next app, GitHub auth, Prisma, orgs + memberships, create-org) | ✅ | `app/`, `lib/auth/`, `lib/tenancy.ts`, `prisma/` |
-| 2 · Registry MVP (publish / resolve, tokens, remote-mode contract) | ✅ server side | `lib/registry.ts`, `app/api/registry/...` |
-| 3 · Analytics (counts-only `POST /api/ingest` + the drift dashboard) | ✅ | `lib/ingest.ts`, `app/api/ingest/`, `lib/analytics.ts` (pure) + `lib/analytics-store.ts`, `app/dashboard/[org]/drift/` |
-| 4 · Governance (roles, audit log, change-review approval) | ✅ | `lib/registry.ts`, `app/dashboard/governance-actions.ts`, `app/dashboard/[org]/review/`, `.../settings/` |
-| 4b · Team management (members, roles, email-scoped invites) | ✅ | `lib/members.ts`, `app/dashboard/members-actions.ts`, `app/dashboard/[org]/members/`, `app/invite/[token]/` |
-| 5 · Billing (Checkout, Portal, webhooks, plan gating) | ✅ scaffold | `lib/billing.ts`, `lib/stripe.ts`, `app/api/stripe/webhook/`, `app/dashboard/[org]/billing/` |
-| 6 · Business polish (SSO, multi-system, support) | ⏳ | — |
+| Step                                                                           | Status         | Where                                                                                                                  |
+| ------------------------------------------------------------------------------ | -------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| 1 · Foundation (Next app, GitHub auth, Prisma, orgs + memberships, create-org) | ✅             | `app/`, `lib/auth/`, `lib/tenancy.ts`, `prisma/`                                                                       |
+| 2 · Registry MVP (publish / resolve, tokens, remote-mode contract)             | ✅ server side | `lib/registry.ts`, `app/api/registry/...`                                                                              |
+| 3 · Analytics (counts-only `POST /api/ingest` + the drift dashboard)           | ✅             | `lib/ingest.ts`, `app/api/ingest/`, `lib/analytics.ts` (pure) + `lib/analytics-store.ts`, `app/dashboard/[org]/drift/` |
+| 4 · Governance (roles, audit log, change-review approval)                      | ✅             | `lib/registry.ts`, `app/dashboard/governance-actions.ts`, `app/dashboard/[org]/review/`, `.../settings/`               |
+| 4b · Team management (members, roles, email-scoped invites)                    | ✅             | `lib/members.ts`, `app/dashboard/members-actions.ts`, `app/dashboard/[org]/members/`, `app/invite/[token]/`            |
+| 5 · Billing (Checkout, Portal, webhooks, plan gating)                          | ✅ scaffold    | `lib/billing.ts`, `lib/stripe.ts`, `app/api/stripe/webhook/`, `app/dashboard/[org]/billing/`                           |
+| 6 · Business polish (SSO, multi-system, support)                               | ⏳             | —                                                                                                                      |
 
 **Charge-money MVP (1 + 2 + 5) is structurally complete.** The registry wedge is the part that's fully implemented and tested.
 
@@ -46,7 +46,7 @@ The schema is deployed to the Supabase project **`arrow71`** (three migrations a
 - **Rate limiting** — per-token fixed window on resolve/publish/ingest (`lib/ratelimit.ts`; swap for Redis before real traffic).
 - **Billing gate** — free orgs can publish only **public** systems; private registries require Team+ (`402 plan_required`).
 
-Tests: **50 passing** (`npm test`) across `lib/__tests__/` — tokens, engine adapter, the full registry auth/visibility/versioning matrix, the billing gate, and ingest privacy. `npm run typecheck` and `npm run build` are clean.
+Tests: **81 passing** (`npm test`) across `lib/__tests__/` — tokens, engine adapter, the full registry auth/visibility/versioning matrix, the billing gate, and ingest privacy. `npm run typecheck` and `npm run build` are clean.
 
 ## Run it locally
 
