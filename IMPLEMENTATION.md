@@ -10,7 +10,7 @@ Stack as chosen: **Next.js 15 (App Router) · Supabase Postgres + Supabase Auth 
 | --- | --- | --- |
 | 1 · Foundation (Next app, GitHub auth, Prisma, orgs + memberships, create-org) | ✅ | `app/`, `lib/auth/`, `lib/tenancy.ts`, `prisma/` |
 | 2 · Registry MVP (publish / resolve, tokens, remote-mode contract) | ✅ server side | `lib/registry.ts`, `app/api/registry/...` |
-| 3 · Analytics ingest (counts-only `POST /api/ingest`) | ✅ ingest · dashboard descoped | `lib/ingest.ts`, `app/api/ingest/` |
+| 3 · Analytics (counts-only `POST /api/ingest` + the drift dashboard) | ✅ | `lib/ingest.ts`, `app/api/ingest/`, `lib/analytics.ts` (pure) + `lib/analytics-store.ts`, `app/dashboard/[org]/drift/` |
 | 4 · Governance (roles, audit log, change-review approval) | ✅ | `lib/registry.ts`, `app/dashboard/governance-actions.ts`, `app/dashboard/[org]/review/`, `.../settings/` |
 | 4b · Team management (members, roles, email-scoped invites) | ✅ | `lib/members.ts`, `app/dashboard/members-actions.ts`, `app/dashboard/[org]/members/`, `app/invite/[token]/` |
 | 5 · Billing (Checkout, Portal, webhooks, plan gating) | ✅ scaffold | `lib/billing.ts`, `lib/stripe.ts`, `app/api/stripe/webhook/`, `app/dashboard/[org]/billing/` |
@@ -90,7 +90,6 @@ Toggle it per-org under **Settings** (admin+, Business plan). When on:
 
 ## What's intentionally not done yet
 
-- **Analytics dashboard** — descoped by request. Ingest still works and stores `CheckRun`/`RuleStat`; the drift-over-time / top-rules / consistency-score charts are not built.
 - **RLS activation** — policies exist; they require running the app as a non-bypass DB role and setting `app.current_org_id` per request (see `prisma/rls.sql` header). App-level scoping is the primary control today.
 - **Rate limiter** — in-memory (per-instance). Move to Upstash Redis before production traffic; call sites don't change.
 - **SSO/SAML (WorkOS), multiple systems, SCIM** — Business/Enterprise, Phase 6.

@@ -7,6 +7,7 @@ export function OrgNav({ orgSlug, pendingCount = 0 }: { orgSlug: string; pending
   const base = `/dashboard/${orgSlug}`;
   const tabs = [
     { href: base, label: 'Systems', badge: 0 },
+    { href: `${base}/drift`, label: 'Drift', badge: 0 },
     { href: `${base}/review`, label: 'Review', badge: pendingCount },
     { href: `${base}/members`, label: 'Members', badge: 0 },
     { href: `${base}/tokens`, label: 'Tokens', badge: 0 },
