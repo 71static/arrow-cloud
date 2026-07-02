@@ -1,0 +1,219 @@
+// Arrow Cloud — multi-tenant data model (Phase 4 blueprint).
+// Tenant = Organization. Every tenant-owned row carries orgId and is scoped by
+// it in every query; Postgres RLS policies mirror this as defense-in-depth.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // Direct (non-pooled) connection for migrations; Supabase pools the runtime URL.
+  directUrl = env("DIRECT_URL")
+}
+
+/* ─────────────────────────── identity & tenancy ─────────────────────────── */
+
+model User {
+  id          String       @id // = Supabase auth user id (uuid)
+  email       String       @unique
+  name        String?
+  avatarUrl   String?
+  createdAt   DateTime     @default(now())
+  memberships Membership[]
+  tokens      ApiToken[]
+  publishedVersions SystemVersion[] @relation("publishedBy")
+  sentInvitations   Invitation[]    @relation("invitedBy")
+}
+
+model Organization {
+  id              String        @id @default(cuid())
+  slug            String        @unique // the "@org" handle
+  name            String
+  plan            Plan          @default(free)
+  changeReview    Boolean       @default(false) // governance: publishes land as `pending` until approved
+  createdAt       DateTime      @default(now())
+  members         Membership[]
+  systems         DesignSystem[]
+  tokens          ApiToken[]
+  checkRuns       CheckRun[]
+  auditLogs       AuditLog[]
+  subscription    Subscription?
+  invitations     Invitation[]
+}
+
+enum Plan {
+  free
+  team
+  business
+  enterprise
+}
+
+model Membership {
+  id        String       @id @default(cuid())
+  userId    String
+  orgId     String
+  role      Role         @default(member)
+  createdAt DateTime     @default(now())
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, orgId])
+  @@index([orgId])
+}
+
+enum Role {
+  owner
+  admin
+  maintainer // can publish system versions
+  member // read-only
+}
+
+model Invitation {
+  id          String       @id @default(cuid())
+  orgId       String
+  email       String // lowercased target email; the invite is scoped to it
+  role        Role         @default(member)
+  tokenHash   String       @unique // hash of the link token; never store plaintext
+  status      InviteStatus @default(pending)
+  invitedById String?
+  createdAt   DateTime     @default(now())
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  invitedBy   User?        @relation("invitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@index([orgId, status])
+  @@index([email])
+}
+
+enum InviteStatus {
+  pending
+  accepted
+  revoked
+}
+
+/* ──────────────────────────── the registry ──────────────────────────────── */
+
+model DesignSystem {
+  id         String         @id @default(cuid())
+  orgId      String
+  slug       String // referenced as @org/slug
+  name       String
+  visibility Visibility     @default(private)
+  createdAt  DateTime       @default(now())
+  org        Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  versions   SystemVersion[]
+
+  @@unique([orgId, slug])
+  @@index([orgId])
+}
+
+enum Visibility {
+  public
+  private
+}
+
+model SystemVersion {
+  id              String        @id @default(cuid())
+  systemId        String
+  version         String // semver from the .arrow header, or a content hash
+  contentHash     String // sha256 of arrowSource+tokens; dedupe + cache key
+  arrowSource     String        @db.Text
+  tokens          Json // flattened DTCG values
+  compiledContext String?       @db.Text // pre-compiled agent context (optional cache)
+  status          VersionStatus @default(published)
+  isLatest        Boolean       @default(false)
+  createdById     String?
+  createdAt       DateTime      @default(now())
+  system          DesignSystem  @relation(fields: [systemId], references: [id], onDelete: Cascade)
+  createdBy       User?         @relation("publishedBy", fields: [createdById], references: [id])
+
+  @@unique([systemId, version])
+  @@index([systemId, isLatest])
+}
+
+enum VersionStatus {
+  draft
+  pending // awaiting approval (governance)
+  published
+  rejected // change review declined; kept for the audit trail, never served
+}
+
+/* ───────────────────────────── auth tokens ──────────────────────────────── */
+
+model ApiToken {
+  id         String       @id @default(cuid())
+  orgId      String
+  userId     String? // null = CI/service token
+  name       String
+  tokenHash  String       @unique // store only the hash
+  scopes     String[] // e.g. ["registry:read","registry:write","ingest:write"]
+  lastUsedAt DateTime?
+  createdAt  DateTime     @default(now())
+  revokedAt  DateTime?
+  org        Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user       User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([orgId])
+}
+
+/* ───────────────────────────── analytics ────────────────────────────────── */
+
+model CheckRun {
+  id            String     @id @default(cuid())
+  orgId         String
+  systemSlug    String? // @org/slug referenced
+  systemVersion String?
+  repo          String? // owner/name
+  branch        String?
+  commitSha     String?
+  filesScanned  Int        @default(0)
+  errorCount    Int        @default(0)
+  advisoryCount Int        @default(0)
+  baselinedCount Int       @default(0)
+  createdAt     DateTime   @default(now())
+  org           Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  ruleStats     RuleStat[]
+
+  @@index([orgId, createdAt])
+  @@index([orgId, repo])
+}
+
+model RuleStat {
+  id         String   @id @default(cuid())
+  checkRunId String
+  rule       String
+  count      Int
+  checkRun   CheckRun @relation(fields: [checkRunId], references: [id], onDelete: Cascade)
+
+  @@index([checkRunId])
+}
+
+/* ──────────────────────── governance & billing ──────────────────────────── */
+
+model AuditLog {
+  id        String       @id @default(cuid())
+  orgId     String
+  actorId   String?
+  action    String // e.g. "system.publish", "member.role_change"
+  target    String? // affected entity
+  meta      Json?
+  createdAt DateTime     @default(now())
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, createdAt])
+}
+
+model Subscription {
+  id                   String       @id @default(cuid())
+  orgId                String       @unique
+  stripeCustomerId     String
+  stripeSubscriptionId String?
+  status               String // active, past_due, canceled, trialing
+  plan                 Plan         @default(free)
+  seats                Int          @default(5)
+  currentPeriodEnd     DateTime?
+  org                  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+}

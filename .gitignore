@@ -1,0 +1,31 @@
+# dependencies
+node_modules
+.pnp
+.pnp.*
+
+# next
+.next
+out
+build
+dist
+
+# env — never commit secrets (this is the private/commercial repo)
+.env
+.env.*
+!.env.example
+
+# testing
+coverage
+
+# prisma
+prisma/*.db
+
+# supabase CLI local state
+supabase/.temp
+
+# misc
+.DS_Store
+*.pem
+.vercel
+*.tsbuildinfo
+next-env.d.ts
