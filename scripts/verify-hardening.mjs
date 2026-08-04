@@ -16,6 +16,16 @@ const check = (label, ok, detail = '') => {
   if (!ok) failures += 1;
 };
 
+console.log('\n0. Runtime role cannot bypass RLS');
+const me = await db.$queryRaw`
+  SELECT current_user AS role, rolbypassrls AS bypass
+  FROM pg_roles WHERE rolname = current_user`;
+check(
+  `connected as "${me[0].role}" without BYPASSRLS`,
+  me[0].bypass === false,
+  me[0].bypass ? 'this role skips every policy — run scripts/setup-app-role.mjs' : '',
+);
+
 console.log('\n1. RLS enabled + forced on every app table');
 const rls = await db.$queryRaw`
   SELECT relname, relrowsecurity AS on, relforcerowsecurity AS forced

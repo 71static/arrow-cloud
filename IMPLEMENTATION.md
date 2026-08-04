@@ -40,6 +40,7 @@ The schema is deployed to the Supabase project **`arrow71`** (three migrations a
 
 - **Tenant isolation** — every lookup is scoped by `orgId` from the credential, never the request body/path. A private system returns the same **404** to other tenants as a missing one (no existence leak).
 - **RLS, active** — migration `enable_rls` enables + **forces** row-level security on every app table, "strict when scoped, open when unscoped": code paths whose target org comes from the credential run inside `withOrg(orgId, tx => …)` (`lib/tenant-db.ts`), which sets `app.current_org_id` for that transaction only (pooler-safe) — inside it the **database itself** refuses cross-tenant reads/writes, even if a query forgets its `orgId` filter. Unscoped paths (token lookup by hash, public registry resolve, invite acceptance, Stripe webhook, session bootstrap) are the audited exceptions where app-level scoping is the control. Supabase's Data API roles (`anon`/`authenticated`) are fully revoked from app tables — the app talks to Postgres via Prisma only. Verify against the live DB with `node scripts/verify-hardening.mjs`.
+- **Least-privilege runtime role** — on Supabase, `postgres` carries `BYPASSRLS`, which would skip every policy. The runtime therefore connects as **`arrow_app`** (LOGIN, `NOBYPASSRLS`, table CRUD only, no DDL), created per environment by `node scripts/setup-app-role.mjs` — the script also rotates the password and rewrites `DATABASE_URL` in `.env`, so no secret touches git. `DIRECT_URL` stays `postgres`: migrations need the owner. Mirror `DATABASE_URL` in the deploy environment.
 - **Token hygiene** — tokens are `HMAC-SHA256(pepper, token)` at rest (never plaintext), scoped, revocable, shown once.
 - **Validation before storage** — `arrowSource` is parsed by the engine before any write; malformed input is `422`.
 - **Immutable versions** — reusing a version string with new content is `409`; identical content is a no-op that moves `latest`.
@@ -54,8 +55,9 @@ Tests: **85 passing** (`npm test`) across `lib/__tests__/` — tokens, engine ad
 ```bash
 cp .env.example .env            # fill in Supabase + DATABASE_URL + ARROW_TOKEN_PEPPER
 npm install
-npx prisma migrate deploy       # applies all migrations, incl. enable_rls + rate_limit_window
-node scripts/verify-hardening.mjs   # proves RLS isolation + limiter against the live DB
+node scripts/setup-app-role.mjs # least-privilege runtime role; rewrites DATABASE_URL in .env
+npx prisma migrate deploy       # applies all migrations, incl. enable_rls + app_role_policies
+node scripts/verify-hardening.mjs   # proves role, RLS isolation + limiter against the live DB
 ARROW_TOKEN_PEPPER=dev-pepper npx prisma db seed   # creates @demo/web + prints a token
 npm run dev
 ```
