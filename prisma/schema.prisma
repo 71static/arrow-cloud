@@ -206,6 +206,17 @@ model AuditLog {
   @@index([orgId, createdAt])
 }
 
+/* ─────────────────────────── infrastructure ─────────────────────────────── */
+
+// Fixed-window rate-limit state, shared across serverless instances. One row
+// per bucket key, overwritten in place each window — the table stays bounded
+// by the number of distinct keys (orgs + IPs), not by traffic.
+model RateLimitWindow {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+}
+
 model Subscription {
   id                   String       @id @default(cuid())
   orgId                String       @unique

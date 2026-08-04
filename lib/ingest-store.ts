@@ -1,9 +1,9 @@
 import 'server-only';
-import type { PrismaClient } from '@prisma/client';
+import type { Db } from '@/lib/tenant-db';
 import type { CheckRunRecord, IngestStore } from '@/lib/ingest';
 
-/** Adapt a PrismaClient to the `IngestStore` port. Writes counts only. */
-export function prismaIngestStore(db: PrismaClient): IngestStore {
+/** Adapt a Prisma client (or a `withOrg` transaction) to the `IngestStore` port. */
+export function prismaIngestStore(db: Db): IngestStore {
   return {
     async insertCheckRun(record: CheckRunRecord): Promise<void> {
       await db.checkRun.create({

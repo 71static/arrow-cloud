@@ -1,7 +1,8 @@
 import 'server-only';
-import { Prisma, type PrismaClient, type Invitation } from '@prisma/client';
+import { Prisma, type Invitation } from '@prisma/client';
 import { env } from '@/lib/env';
 import { hashToken } from '@/lib/auth/tokens';
+import type { Db } from '@/lib/tenant-db';
 import type { InvitationRow, MembersStore } from '@/lib/members';
 
 function mapInvitation(i: Invitation): InvitationRow {
@@ -16,8 +17,8 @@ function mapInvitation(i: Invitation): InvitationRow {
   };
 }
 
-/** Adapt a PrismaClient to the `MembersStore` port. Hashes invite tokens at rest. */
-export function prismaMembersStore(db: PrismaClient): MembersStore {
+/** Adapt a Prisma client (or a `withOrg` transaction) to the `MembersStore` port. */
+export function prismaMembersStore(db: Db): MembersStore {
   return {
     async findOrg(slug) {
       const org = await db.organization.findUnique({ where: { slug } });

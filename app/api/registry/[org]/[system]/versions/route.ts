@@ -6,7 +6,8 @@ import { publishVersion } from '@/lib/registry';
 import { publishSchema } from '@/lib/validation';
 import { apiError, apiJson, errorToResponse } from '@/lib/api/respond';
 import { safeJson } from '@/lib/api/request';
-import { rateLimit, rateLimitHeaders } from '@/lib/ratelimit';
+import { prismaRateStore, rateLimit, rateLimitHeaders } from '@/lib/ratelimit';
+import { withOrg } from '@/lib/tenant-db';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -25,11 +26,12 @@ export async function POST(
   const { org, system } = await params;
   try {
     const auth = await resolveApiAuth(req);
-    if (auth.kind === 'anonymous') {
+    const orgId = auth.orgId;
+    if (auth.kind === 'anonymous' || !orgId) {
       return apiError(401, 'unauthorized', 'Authentication required to publish.');
     }
 
-    const rl = rateLimit(`publish:org:${auth.orgId}`, 60, 60_000);
+    const rl = await rateLimit(prismaRateStore(db), `publish:org:${orgId}`, 60, 60_000);
     if (!rl.ok) {
       return apiError(429, 'rate_limited', 'Too many publishes.', undefined, rateLimitHeaders(rl));
     }
@@ -45,14 +47,18 @@ export async function POST(
       );
     }
 
-    const outcome = await publishVersion(prismaRegistryStore(db), {
-      orgSlug: org,
-      systemSlug: system,
-      arrowSource: parsed.data.arrowSource,
-      tokens: parsed.data.tokens,
-      visibility: parsed.data.visibility,
-      auth,
-    });
+    // RLS scoped to the credential's org: inside this transaction the database
+    // itself refuses cross-tenant reads/writes, backstopping the service checks.
+    const outcome = await withOrg(orgId, (tx) =>
+      publishVersion(prismaRegistryStore(tx), {
+        orgSlug: org,
+        systemSlug: system,
+        arrowSource: parsed.data.arrowSource,
+        tokens: parsed.data.tokens,
+        visibility: parsed.data.visibility,
+        auth,
+      }),
+    );
 
     return apiJson(outcome, outcome.created ? 201 : 200, rateLimitHeaders(rl));
   } catch (err) {

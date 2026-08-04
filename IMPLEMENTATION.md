@@ -38,24 +38,24 @@ The schema is deployed to the Supabase project **`arrow71`** (three migrations a
 
 ## Security properties (enforced + tested)
 
-- **Tenant isolation** — every lookup is scoped by `orgId` from the credential, never the request body/path. A private system returns the same **404** to other tenants as a missing one (no existence leak). Postgres **RLS** backstop in `prisma/rls.sql`.
+- **Tenant isolation** — every lookup is scoped by `orgId` from the credential, never the request body/path. A private system returns the same **404** to other tenants as a missing one (no existence leak).
+- **RLS, active** — migration `enable_rls` enables + **forces** row-level security on every app table, "strict when scoped, open when unscoped": code paths whose target org comes from the credential run inside `withOrg(orgId, tx => …)` (`lib/tenant-db.ts`), which sets `app.current_org_id` for that transaction only (pooler-safe) — inside it the **database itself** refuses cross-tenant reads/writes, even if a query forgets its `orgId` filter. Unscoped paths (token lookup by hash, public registry resolve, invite acceptance, Stripe webhook, session bootstrap) are the audited exceptions where app-level scoping is the control. Supabase's Data API roles (`anon`/`authenticated`) are fully revoked from app tables — the app talks to Postgres via Prisma only. Verify against the live DB with `node scripts/verify-hardening.mjs`.
 - **Token hygiene** — tokens are `HMAC-SHA256(pepper, token)` at rest (never plaintext), scoped, revocable, shown once.
 - **Validation before storage** — `arrowSource` is parsed by the engine before any write; malformed input is `422`.
 - **Immutable versions** — reusing a version string with new content is `409`; identical content is a no-op that moves `latest`.
 - **Analytics privacy** — `/api/ingest` accepts counts + rule ids + repo/commit metadata only; the schema strips unknown keys and `recordCheckRun` clamps/allowlists. Org comes from the token.
-- **Rate limiting** — per-token fixed window on resolve/publish/ingest (`lib/ratelimit.ts`; swap for Redis before real traffic).
+- **Rate limiting, durable** — fixed windows stored in Postgres (`RateLimitWindow`, one atomic upsert per limited request), shared across serverless instances; fails open if the store errors (limiting protects capacity, it must not become the outage). Unit-tested against the in-memory store double.
 - **Billing gate** — free orgs can publish only **public** systems; private registries require Team+ (`402 plan_required`).
 
-Tests: **81 passing** (`npm test`) across `lib/__tests__/` — tokens, engine adapter, the full registry auth/visibility/versioning matrix, the billing gate, and ingest privacy. `npm run typecheck` and `npm run build` are clean.
+Tests: **85 passing** (`npm test`) across `lib/__tests__/` — tokens, engine adapter, the full registry auth/visibility/versioning matrix, members/invitations, the billing gate, ingest privacy, and rate-limit accounting. `npm run typecheck` and `npm run build` are clean.
 
 ## Run it locally
 
 ```bash
 cp .env.example .env            # fill in Supabase + DATABASE_URL + ARROW_TOKEN_PEPPER
 npm install
-npx prisma migrate deploy       # or: npx prisma db push   (applies prisma/schema.prisma)
-# optional defense-in-depth once you wire the request-scoped GUC (see file header):
-#   psql "$DATABASE_URL" -f prisma/rls.sql
+npx prisma migrate deploy       # applies all migrations, incl. enable_rls + rate_limit_window
+node scripts/verify-hardening.mjs   # proves RLS isolation + limiter against the live DB
 ARROW_TOKEN_PEPPER=dev-pepper npx prisma db seed   # creates @demo/web + prints a token
 npm run dev
 ```
@@ -90,8 +90,6 @@ Toggle it per-org under **Settings** (admin+, Business plan). When on:
 
 ## What's intentionally not done yet
 
-- **RLS activation** — policies exist; they require running the app as a non-bypass DB role and setting `app.current_org_id` per request (see `prisma/rls.sql` header). App-level scoping is the primary control today.
-- **Rate limiter** — in-memory (per-instance). Move to Upstash Redis before production traffic; call sites don't change.
 - **SSO/SAML (WorkOS), multiple systems, SCIM** — Business/Enterprise, Phase 6.
 - **OSS client changes** — the additive `arrow login` / `arrow publish` / remote `loadSystem()` / fire-and-forget ingest live in the **public** `arrow` repo per `docs/registry-protocol.md`; not part of this private repo.
 

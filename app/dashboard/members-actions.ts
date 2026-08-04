@@ -5,6 +5,7 @@ import { db } from '@/lib/db';
 import { env } from '@/lib/env';
 import { requireUser } from '@/lib/auth/session';
 import { requireMembership, sessionAuthContext } from '@/lib/tenancy';
+import { withOrg } from '@/lib/tenant-db';
 import { prismaMembersStore } from '@/lib/members-store';
 import {
   acceptInvitation,
@@ -35,12 +36,14 @@ export async function inviteMemberAction(
     return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' };
   }
   try {
-    const { token } = await inviteMember(prismaMembersStore(db), {
-      orgSlug,
-      email: parsed.data.email,
-      role: parsed.data.role,
-      auth: sessionAuthContext(user.id, org.id, role),
-    });
+    const { token } = await withOrg(org.id, (tx) =>
+      inviteMember(prismaMembersStore(tx), {
+        orgSlug,
+        email: parsed.data.email,
+        role: parsed.data.role,
+        auth: sessionAuthContext(user.id, org.id, role),
+      }),
+    );
     revalidatePath(`/dashboard/${orgSlug}/members`);
     return { ok: true, link: `${env.appUrl}/invite/${token}`, email: parsed.data.email };
   } catch (err) {
@@ -57,12 +60,14 @@ export async function changeRoleAction(
   const user = await requireUser();
   const { org, role: myRole } = await requireMembership(user.id, orgSlug);
   try {
-    await changeMemberRole(prismaMembersStore(db), {
-      orgSlug,
-      targetUserId,
-      role: role as Role,
-      auth: sessionAuthContext(user.id, org.id, myRole),
-    });
+    await withOrg(org.id, (tx) =>
+      changeMemberRole(prismaMembersStore(tx), {
+        orgSlug,
+        targetUserId,
+        role: role as Role,
+        auth: sessionAuthContext(user.id, org.id, myRole),
+      }),
+    );
     revalidatePath(`/dashboard/${orgSlug}/members`);
     return { ok: true };
   } catch (err) {
@@ -74,11 +79,13 @@ export async function removeMemberAction(orgSlug: string, targetUserId: string):
   const user = await requireUser();
   const { org, role: myRole } = await requireMembership(user.id, orgSlug);
   try {
-    await removeMember(prismaMembersStore(db), {
-      orgSlug,
-      targetUserId,
-      auth: sessionAuthContext(user.id, org.id, myRole),
-    });
+    await withOrg(org.id, (tx) =>
+      removeMember(prismaMembersStore(tx), {
+        orgSlug,
+        targetUserId,
+        auth: sessionAuthContext(user.id, org.id, myRole),
+      }),
+    );
     revalidatePath(`/dashboard/${orgSlug}/members`);
     return { ok: true };
   } catch (err) {
@@ -90,11 +97,13 @@ export async function revokeInviteAction(orgSlug: string, invitationId: string):
   const user = await requireUser();
   const { org, role: myRole } = await requireMembership(user.id, orgSlug);
   try {
-    await revokeInvite(prismaMembersStore(db), {
-      orgSlug,
-      invitationId,
-      auth: sessionAuthContext(user.id, org.id, myRole),
-    });
+    await withOrg(org.id, (tx) =>
+      revokeInvite(prismaMembersStore(tx), {
+        orgSlug,
+        invitationId,
+        auth: sessionAuthContext(user.id, org.id, myRole),
+      }),
+    );
     revalidatePath(`/dashboard/${orgSlug}/members`);
     return { ok: true };
   } catch (err) {
@@ -109,6 +118,9 @@ export async function acceptInviteAction(
   const user = await requireUser();
   let orgSlug: string;
   try {
+    // Unscoped by design: the entry credential is the invite token itself and
+    // the org is unknown until the (hashed) lookup resolves it. The service's
+    // email/expiry/status checks are the control here.
     const res = await acceptInvitation(prismaMembersStore(db), {
       token,
       userId: user.id,

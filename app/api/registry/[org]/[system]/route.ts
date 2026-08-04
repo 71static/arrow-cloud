@@ -5,7 +5,7 @@ import { prismaRegistryStore } from '@/lib/registry-store';
 import { resolveSystem } from '@/lib/registry';
 import { apiError, apiJson, errorToResponse } from '@/lib/api/respond';
 import { clientIp } from '@/lib/api/request';
-import { rateLimit, rateLimitHeaders } from '@/lib/ratelimit';
+import { prismaRateStore, rateLimit, rateLimitHeaders } from '@/lib/ratelimit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -26,7 +26,7 @@ export async function GET(
     const auth = await resolveApiAuth(req);
 
     const key = auth.orgId ? `resolve:org:${auth.orgId}` : `resolve:ip:${clientIp(req)}`;
-    const rl = rateLimit(key, 600, 60_000);
+    const rl = await rateLimit(prismaRateStore(db), key, 600, 60_000);
     if (!rl.ok) {
       return apiError(429, 'rate_limited', 'Too many requests.', undefined, rateLimitHeaders(rl));
     }
@@ -34,6 +34,10 @@ export async function GET(
     const version = req.nextUrl.searchParams.get('version');
     const ifNoneMatch = req.headers.get('if-none-match');
 
+    // Deliberately NOT wrapped in withOrg: resolve is the public-read path — a
+    // caller from org A legitimately reads org B's public system, so scoping
+    // RLS to the caller's org would break it. The service's visibility checks
+    // (tested) are the control here.
     const outcome = await resolveSystem(prismaRegistryStore(db), {
       orgSlug: org,
       systemSlug: system,

@@ -1,8 +1,8 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import { db } from '@/lib/db';
 import { requireUser } from '@/lib/auth/session';
 import { requireMembership, sessionAuthContext } from '@/lib/tenancy';
+import { withOrg } from '@/lib/tenant-db';
 import { approveVersion, rejectVersion, roleAtLeast } from '@/lib/registry';
 import { prismaRegistryStore } from '@/lib/registry-store';
 import { planAllows } from '@/lib/billing';
@@ -18,7 +18,7 @@ async function review(
   const { org, role } = await requireMembership(user.id, orgSlug);
   const auth = sessionAuthContext(user.id, org.id, role);
   try {
-    await op(prismaRegistryStore(db), { orgSlug, versionId, auth });
+    await withOrg(org.id, (tx) => op(prismaRegistryStore(tx), { orgSlug, versionId, auth }));
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Something went wrong.' };
   }
@@ -49,7 +49,9 @@ export async function setChangeReview(orgSlug: string, enabled: boolean): Promis
   if (enabled && !planAllows(org.plan, 'governance')) {
     return { ok: false, error: 'Change review requires the Business plan.' };
   }
-  await db.organization.update({ where: { id: org.id }, data: { changeReview: enabled } });
+  await withOrg(org.id, (tx) =>
+    tx.organization.update({ where: { id: org.id }, data: { changeReview: enabled } }),
+  );
   revalidatePath(`/dashboard/${orgSlug}/settings`);
   revalidatePath(`/dashboard/${orgSlug}`);
   return { ok: true, changeReview: enabled };

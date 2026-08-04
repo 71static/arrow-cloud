@@ -1,5 +1,6 @@
 import 'server-only';
-import { Prisma, type PrismaClient, type SystemVersion } from '@prisma/client';
+import { Prisma, type SystemVersion } from '@prisma/client';
+import { atomic, type Db } from '@/lib/tenant-db';
 import type {
   NewVersion,
   OrgRow,
@@ -25,8 +26,11 @@ function mapVersion(v: SystemVersion): VersionRow {
   };
 }
 
-/** Adapt a PrismaClient to the `RegistryStore` port. The only DB-aware code. */
-export function prismaRegistryStore(db: PrismaClient): RegistryStore {
+/**
+ * Adapt a Prisma client — or an open transaction from `withOrg`, which scopes
+ * RLS to the credential's org — to the `RegistryStore` port.
+ */
+export function prismaRegistryStore(db: Db): RegistryStore {
   return {
     async findOrg(slug): Promise<OrgRow | null> {
       const org = await db.organization.findUnique({ where: { slug } });
@@ -106,7 +110,7 @@ export function prismaRegistryStore(db: PrismaClient): RegistryStore {
     },
 
     async insertVersion(input: NewVersion, makeLatest): Promise<VersionRow> {
-      const created = await db.$transaction(async (tx) => {
+      const created = await atomic(db, async (tx) => {
         if (makeLatest) {
           await tx.systemVersion.updateMany({
             where: { systemId: input.systemId, isLatest: true },
@@ -131,26 +135,29 @@ export function prismaRegistryStore(db: PrismaClient): RegistryStore {
     },
 
     async setLatest(systemId, versionId): Promise<void> {
-      await db.$transaction([
-        db.systemVersion.updateMany({
+      await atomic(db, async (tx) => {
+        await tx.systemVersion.updateMany({
           where: { systemId, isLatest: true },
           data: { isLatest: false },
-        }),
-        db.systemVersion.update({ where: { id: versionId }, data: { isLatest: true } }),
-      ]);
+        });
+        await tx.systemVersion.update({
+          where: { id: versionId },
+          data: { isLatest: true },
+        });
+      });
     },
 
     async approvePendingVersion(systemId, versionId): Promise<void> {
-      await db.$transaction([
-        db.systemVersion.updateMany({
+      await atomic(db, async (tx) => {
+        await tx.systemVersion.updateMany({
           where: { systemId, isLatest: true },
           data: { isLatest: false },
-        }),
-        db.systemVersion.update({
+        });
+        await tx.systemVersion.update({
           where: { id: versionId },
           data: { status: 'published', isLatest: true },
-        }),
-      ]);
+        });
+      });
     },
 
     async rejectPendingVersion(versionId): Promise<void> {

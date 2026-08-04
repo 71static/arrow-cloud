@@ -5,6 +5,7 @@ import { db } from '@/lib/db';
 import { env } from '@/lib/env';
 import { requireUser } from '@/lib/auth/session';
 import { requireMembership } from '@/lib/tenancy';
+import { withOrg } from '@/lib/tenant-db';
 import { roleAtLeast } from '@/lib/registry';
 import { generateToken, hashToken, type Scope } from '@/lib/auth/tokens';
 import { createOrgSchema, createTokenSchema } from '@/lib/validation';
@@ -63,15 +64,17 @@ export async function createTokenAction(
   }
 
   const plaintext = generateToken();
-  await db.apiToken.create({
-    data: {
-      orgId: org.id,
-      userId: user.id,
-      name: parsed.data.name,
-      tokenHash: hashToken(plaintext, env.tokenPepper),
-      scopes: parsed.data.scopes as Scope[],
-    },
-  });
+  await withOrg(org.id, (tx) =>
+    tx.apiToken.create({
+      data: {
+        orgId: org.id,
+        userId: user.id,
+        name: parsed.data.name,
+        tokenHash: hashToken(plaintext, env.tokenPepper),
+        scopes: parsed.data.scopes as Scope[],
+      },
+    }),
+  );
 
   revalidatePath(`/dashboard/${orgSlug}/tokens`);
   return { ok: true, token: plaintext };
@@ -85,10 +88,12 @@ export async function revokeTokenAction(orgSlug: string, tokenId: string): Promi
     throw new Error('Forbidden');
   }
 
-  await db.apiToken.updateMany({
-    where: { id: tokenId, orgId: org.id, revokedAt: null },
-    data: { revokedAt: new Date() },
-  });
+  await withOrg(org.id, (tx) =>
+    tx.apiToken.updateMany({
+      where: { id: tokenId, orgId: org.id, revokedAt: null },
+      data: { revokedAt: new Date() },
+    }),
+  );
 
   revalidatePath(`/dashboard/${orgSlug}/tokens`);
 }
