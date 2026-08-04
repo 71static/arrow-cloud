@@ -169,6 +169,7 @@ model CheckRun {
   repo          String? // owner/name
   branch        String?
   commitSha     String?
+  agent         String? // which tool ran the check (CLI env fingerprint: claude-code, cursor, github-actions, …)
   filesScanned  Int        @default(0)
   errorCount    Int        @default(0)
   advisoryCount Int        @default(0)

@@ -18,6 +18,7 @@ export interface IngestPayload {
   repo?: string | null;
   branch?: string | null;
   commitSha?: string | null;
+  agent?: string | null;
   filesScanned?: number;
   errorCount?: number;
   advisoryCount?: number;
@@ -32,6 +33,7 @@ export interface CheckRunRecord {
   repo: string | null;
   branch: string | null;
   commitSha: string | null;
+  agent: string | null;
   filesScanned: number;
   errorCount: number;
   advisoryCount: number;
@@ -91,6 +93,7 @@ export async function recordCheckRun(
     repo: clampStr(payload.repo),
     branch: clampStr(payload.branch),
     commitSha: clampStr(payload.commitSha),
+    agent: clampStr(payload.agent),
     filesScanned: clampInt(payload.filesScanned),
     errorCount: clampInt(payload.errorCount),
     advisoryCount: clampInt(payload.advisoryCount),

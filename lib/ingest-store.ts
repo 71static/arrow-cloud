@@ -14,6 +14,7 @@ export function prismaIngestStore(db: Db): IngestStore {
           repo: record.repo,
           branch: record.branch,
           commitSha: record.commitSha,
+          agent: record.agent,
           filesScanned: record.filesScanned,
           errorCount: record.errorCount,
           advisoryCount: record.advisoryCount,

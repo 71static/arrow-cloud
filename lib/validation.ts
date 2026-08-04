@@ -25,6 +25,7 @@ export const ingestSchema = z
     repo: shortText.nullish(),
     branch: shortText.nullish(),
     commitSha: shortText.nullish(),
+    agent: shortText.nullish(),
     filesScanned: z.coerce.number().int().nonnegative().optional(),
     errorCount: z.coerce.number().int().nonnegative().optional(),
     advisoryCount: z.coerce.number().int().nonnegative().optional(),

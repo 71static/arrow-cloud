@@ -52,6 +52,7 @@ describe('recordCheckRun — privacy & sanitization', () => {
     expect(Object.keys(records[0] ?? {}).sort()).toEqual(
       [
         'advisoryCount',
+        'agent',
         'baselinedCount',
         'branch',
         'commitSha',
@@ -64,6 +65,18 @@ describe('recordCheckRun — privacy & sanitization', () => {
         'systemVersion',
       ].sort(),
     );
+  });
+
+  it('records the reporting tool as provenance (a name, nothing more)', async () => {
+    const { store, records } = captureStore();
+    await recordCheckRun(store, {
+      auth: ingestToken,
+      payload: { agent: 'claude-code' },
+    });
+    expect(records[0]?.agent).toBe('claude-code');
+    const { store: s2, records: r2 } = captureStore();
+    await recordCheckRun(s2, { auth: ingestToken, payload: {} });
+    expect(r2[0]?.agent).toBeNull();
   });
 
   it('clamps counts to non-negative integers', async () => {

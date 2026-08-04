@@ -66,6 +66,7 @@ Content-Type: application/json
 {
   "systemSlug": "@acme/web", "systemVersion": "1",
   "repo": "acme/web", "branch": "main", "commitSha": "abc123",
+  "agent": "claude-code",
   "filesScanned": 214, "errorCount": 3, "advisoryCount": 1, "baselinedCount": 40,
   "rules": { "no-raw-color": 2, "spacing-step": 1 }
 }
@@ -73,7 +74,7 @@ Content-Type: application/json
 → 202 {}
 ```
 
-**Privacy (non-negotiable):** counts + rule ids + repo/commit metadata only — **never source code**. Ingestion is opt-in: off unless a token is present and `analytics` isn't disabled in config. Document exactly what's sent.
+**Privacy (non-negotiable):** counts + rule ids + repo/commit metadata only — **never source code**. `agent` is a tool name detected from the CLI's own environment (e.g. `claude-code`, `cursor`, `github-actions`) so drift can be segmented per assistant — a fingerprint of the invoking tool, never of the code. Ingestion is opt-in: off unless a token is present and `analytics` isn't disabled in config. Document exactly what's sent.
 
 ## CLI / Action changes (client side, in the OSS repo)
 
